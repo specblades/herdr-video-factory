@@ -166,10 +166,15 @@ cd herdr-video-factory
 **1. Максимальное качество (как в Rally, локально)**
 ```text
 Используй herdr-video-factory (code2video, стек: moderngl + audio).
-research: off, data: on, candidates: 3, judge: on.
-min_revisions: 2, max_revisions: 3.
+research: off, data: on, data_candidates: 2, candidates: 3, judge: on.
+min_revisions: 2, max_revisions: 4.
 hold after lead, hold before final.
 ```
+- `research: off` — пропускает `s0_research`, сразу идёт к плану (подходит, когда рефы и факты уже собраны).
+- `data: on, data_candidates: 2` — включает стадию `s1b_data` под симуляцию/расчёт данных и требует 2 независимых варианта.
+- `candidates: 3, judge: on` — на каждый шот/ассет делает 3 независимых варианта (`s2_wave`) и запускает слепой суд (`s3_judge`) по `evidence/`.
+- `min_revisions: 2, max_revisions: 4` — запрещает принимать `work`-задачу с 1-й попытки (нужен минимум 1 круг правок) и ставит `blocked.json` после 4-й неудачи.
+- `hold after lead, hold before final` — ставит ручные `manual`-паузы: сначала чтобы ты одобрил план/таблицу `SHOTS`, потом перед финальным рендером.
 
 **2. С нуля с поиском референсов**
 ```text
@@ -177,6 +182,11 @@ hold after lead, hold before final.
 research: on, candidates: 2, assets: ~/assets.
 волна 8, maxScout: 4.
 ```
+- `research: on` — запускает стадию `s0_research` с read-only `scout`-воркерами до `s1_lead`, чтобы собрать факты, размеры и референсы.
+- `candidates: 2` — переопределяет дефолт `3` на `2` варианта на шот/ассет (автоматически включает слепой суд `s3_judge`).
+- `assets: ~/assets` — разрешает воркерам брать CC0-текстуры/HDRI из этой локальной папки (сохраняется в `policy`).
+- `волна 8` — держит до 8 активных воркеров одновременно (`--work-limit 8`), вместо burst до 16.
+- `maxScout: 4` — отдельный подкап: одновременно могут работать не больше 4 read-only воркеров (`scout` и `judge`), чтобы разведка/судейство не съели все слоты у пишущих `author`-воркеров.
 
 **3. Ресерч только по пробелам (базовые рефы уже есть)**
 ```text
@@ -184,13 +194,20 @@ research: on, candidates: 2, assets: ~/assets.
 research: on — базовые рефы уже в ref/, сначала прочитай их и добери только чего не хватает (факты, размеры, детали).
 candidates: 2, max_revisions: 3.
 ```
+- `research: on` + уточнение про `ref/` — `scout`-воркеры сначала читают твои файлы в `ref/` (не перетирая их) и ищут только недостающие факты/детали.
+- `candidates: 2` — 2 независимых варианта на шот/ассет вместо дефолтных 3 + слепой суд.
+- `max_revisions: 3` — жёстче ограничивает число попыток (3 вместо дефолтных 4), после чего стоп на `blocked.json`.
 
 **4. Быстрый прогон / черновик**
 ```text
 Используй herdr-video-factory (code2video).
-research: off, candidates: 1, max_revisions: 2.
+research: off, data: off, candidates: 1, min_revisions: 1, max_revisions: 2.
 Всё на дефолтной модели с thinking: low.
 ```
+- `research: off, data: off` — убирает стадии разведки и отдельной симуляции, сразу к плану и коду.
+- `candidates: 1` — делает по 1 варианту на задачу (быстро, без слепого суда `s3_judge`).
+- `min_revisions: 1, max_revisions: 2` — разрешает принять задачу с первой удачной попытки и стопает после 2-й неудачи.
+- `thinking: low` — снижает глубину рассуждений с дефолтного `high` до `low` ради скорости.
 
 ### Качество и контроль (что писать в промпт дополнительно)
 
