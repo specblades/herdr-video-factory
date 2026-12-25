@@ -410,18 +410,78 @@ def get_ready_tasks(board: dict[str, Any], stage_id: str | None = None) -> list[
     return ready
 
 
+def default_policy() -> dict[str, Any]:
+    return {
+        "research": False,
+        "data": False,
+        "candidates": 1,
+        "judge": False,
+        "holdAfterLead": False,
+        "holdBeforeFinal": False,
+        "minRevisions": 1,
+        "maxRevisions": None,
+        "assetsDir": None,
+    }
+
+
+def build_policy_stages(preset: str, policy: dict[str, Any]) -> list[dict[str, Any]]:
+    stages: list[dict[str, Any]] = []
+    if policy.get("research"):
+        stages.append(make_stage_dict({"id": "s0_research", "name": "Research & Refs", "gate": {"type": "all_accepted"}}))
+    stages.append(make_stage_dict({"id": "s1_lead", "name": "Lead Contract & Plan", "gate": {"type": "all_accepted"}}))
+    if policy.get("holdAfterLead"):
+        stages.append(make_stage_dict({"id": "s1_lead_hold", "name": "Manual Gate After Lead", "gate": {"type": "manual"}}))
+    if policy.get("data"):
+        stages.append(make_stage_dict({"id": "s1b_data", "name": "Simulation / Data", "gate": {"type": "all_accepted"}}))
+    cands = int(policy.get("candidates") or 1)
+    wave_gate = {"type": "min_success", "min": cands} if cands >= 2 else {"type": "all_accepted"}
+    stages.append(make_stage_dict({"id": "s2_wave", "name": "Parallel Wave", "gate": wave_gate}))
+    if policy.get("judge") or cands >= 2:
+        stages.append(make_stage_dict({"id": "s3_judge", "name": "Blind Judge / Review", "gate": {"type": "all_accepted"}}))
+    stages.append(make_stage_dict({"id": "s4_integrate_fix", "name": "Integrate & Fix", "gate": {"type": "all_accepted"}}))
+    if policy.get("holdBeforeFinal"):
+        stages.append(make_stage_dict({"id": "s4_final_hold", "name": "Manual Gate Before Final", "gate": {"type": "manual"}}))
+    final_gate = {"type": "files_exist", "globs": ["out/*.mp4"]} if preset == "code2video" else {"type": "all_accepted"}
+    stages.append(make_stage_dict({"id": "s5_qa", "name": "Final QA", "gate": final_gate}))
+    return stages
+
+
 def evaluate_stage_gate(
     project: Path, board: dict[str, Any], stage: dict[str, Any], confirm: bool = False
 ) -> tuple[bool, str]:
     gate = stage.get("gate") or {"type": "all_accepted"}
     gtype = gate.get("type", "all_accepted")
     sid = stage["id"]
+    policy = board.get("policy") or {}
     stage_tasks = [t for t in board.get("tasks", []) if t.get("stage") == sid]
     if gate.get("tasks"):
         wanted = set(gate["tasks"])
         scoped = [t for t in board.get("tasks", []) if t["id"] in wanted]
     else:
         scoped = stage_tasks
+
+    # Enforce maxRevisions cap mechanically if set in board policy
+    max_rev = policy.get("maxRevisions")
+    if isinstance(max_rev, int) and max_rev >= 1:
+        capped = [
+            t["id"]
+            for t in scoped
+            if t.get("status") in ("revision", "failed") and len(t.get("attempts", [])) >= max_rev
+        ]
+        if capped:
+            return False, f"Stage '{sid}' hit maxRevisions ({max_rev}) on task(s): {', '.join(capped)}."
+
+    # Enforce minRevisions on required work tasks if set > 1 in board policy
+    min_rev = int(policy.get("minRevisions") or 1)
+    if min_rev > 1 and gtype in ("all_accepted", "min_success", "any_success"):
+        under_revised = [
+            f"{t['id']}({len(t.get('attempts', []))}/{min_rev})"
+            for t in scoped
+            if not t.get("optional") and t.get("kind") == "work" and t.get("status") == "accepted"
+            and len(t.get("attempts", [])) < min_rev
+        ]
+        if under_revised:
+            return False, f"Stage '{sid}' requires minRevisions={min_rev} on work task(s): {', '.join(under_revised)}."
 
     if gtype == "all_accepted":
         required = [t for t in scoped if not t.get("optional")]
@@ -500,6 +560,17 @@ def cmd_init(args: argparse.Namespace) -> int:
     bp = board_path(project)
     if bp.exists() and not args.force:
         raise SystemExit(f"Board already exists: {bp} (use --force to overwrite).")
+    policy = default_policy()
+    policy["research"] = bool(args.research)
+    policy["data"] = bool(args.data)
+    policy["candidates"] = max(1, int(args.candidates or 1))
+    policy["judge"] = bool(args.judge or policy["candidates"] >= 2)
+    policy["holdAfterLead"] = bool(args.hold_after_lead)
+    policy["holdBeforeFinal"] = bool(args.hold_before_final)
+    policy["minRevisions"] = max(1, int(args.min_revisions or 1))
+    policy["maxRevisions"] = int(args.max_revisions) if args.max_revisions is not None else None
+    policy["assetsDir"] = args.assets_dir
+    stages = build_policy_stages(args.preset, policy) if args.scaffold else []
     board = {
         "id": f"run-{uuid.uuid4().hex[:12]}",
         "title": args.title or project.name,
@@ -507,6 +578,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         "created": utc_now(),
         "repo": str(Path(args.repo).resolve()) if args.repo else str(project),
         "brief": args.brief or "",
+        "policy": policy,
         "limits": {
             "workLimit": DEFAULT_WORK_LIMIT,
             "assetBurstLimit": HARD_MAX_ACTIVE,
@@ -516,12 +588,46 @@ def cmd_init(args: argparse.Namespace) -> int:
         },
         "activeSlots": 0,
         "totalCostUsd": 0.0,
-        "stages": [],
+        "stages": stages,
         "tasks": [],
     }
     save_board(project, board)
-    append_journal(project, "init", {"runId": board["id"], "title": board["title"], "preset": board["preset"]})
-    print(f"Initialized board {board['id']} at {bp} (preset={board['preset']}).")
+    append_journal(project, "init", {"runId": board["id"], "title": board["title"], "preset": board["preset"], "policy": policy, "scaffoldedStages": len(stages)})
+    suffix = f", scaffolded={len(stages)} stages" if stages else ""
+    print(f"Initialized board {board['id']} at {bp} (preset={board['preset']}{suffix}).")
+    return 0
+
+
+def cmd_scaffold(args: argparse.Namespace) -> int:
+    project = Path(args.project).resolve()
+    board = load_board(project)
+    policy = board.setdefault("policy", default_policy())
+    if args.research is not None:
+        policy["research"] = args.research
+    if args.data is not None:
+        policy["data"] = args.data
+    if args.candidates is not None:
+        policy["candidates"] = max(1, int(args.candidates))
+        if policy["candidates"] >= 2:
+            policy["judge"] = True
+    if args.judge is not None:
+        policy["judge"] = args.judge
+    if args.hold_after_lead is not None:
+        policy["holdAfterLead"] = args.hold_after_lead
+    if args.hold_before_final is not None:
+        policy["holdBeforeFinal"] = args.hold_before_final
+    if args.min_revisions is not None:
+        policy["minRevisions"] = max(1, int(args.min_revisions))
+    if args.max_revisions is not None:
+        policy["maxRevisions"] = int(args.max_revisions)
+    if args.assets_dir is not None:
+        policy["assetsDir"] = args.assets_dir
+    stages = build_policy_stages(board.get("preset", "code2video"), policy)
+    if not args.policy_only:
+        board["stages"] = stages
+    save_board(project, board)
+    append_journal(project, "scaffold", {"policy": policy, "stages": [s["id"] for s in board["stages"]]})
+    print(json.dumps({"policy": policy, "stages": [{"id": s["id"], "gate": s["gate"]} for s in board["stages"]]}, indent=2, ensure_ascii=False))
     return 0
 
 
@@ -907,7 +1013,31 @@ def build_parser() -> argparse.ArgumentParser:
     s_init.add_argument("--repo", default=None)
     s_init.add_argument("--brief", default=None)
     s_init.add_argument("--force", action="store_true")
+    s_init.add_argument("--scaffold", action="store_true", help="Generate stage DAG and gates from policy flags")
+    s_init.add_argument("--research", action="store_true", help="Include s0_research stage before lead")
+    s_init.add_argument("--data", action="store_true", help="Include s1b_data simulation stage")
+    s_init.add_argument("--candidates", type=int, default=1, help="Number of shot/asset candidates (sets min_success and enables judge)")
+    s_init.add_argument("--judge", action="store_true", help="Include s3_judge blind review stage")
+    s_init.add_argument("--hold-after-lead", action="store_true", help="Insert manual gate after s1_lead")
+    s_init.add_argument("--hold-before-final", action="store_true", help="Insert manual gate before final QA")
+    s_init.add_argument("--min-revisions", type=int, default=1, help="Minimum attempts required on work tasks before stage gate passes")
+    s_init.add_argument("--max-revisions", type=int, default=None, help="Block stage gate with blocked.json if a failed/revision task hits this attempt count")
+    s_init.add_argument("--assets-dir", default=None, help="Optional CC0/local assets directory allowed in briefs")
     s_init.set_defaults(func=cmd_init)
+
+    s_scaf = sub.add_parser("scaffold", help="Set policy flags and regenerate canonical stage DAG/gates")
+    add_project_opt(s_scaf)
+    s_scaf.add_argument("--research", action=argparse.BooleanOptionalAction, default=None)
+    s_scaf.add_argument("--data", action=argparse.BooleanOptionalAction, default=None)
+    s_scaf.add_argument("--candidates", type=int, default=None)
+    s_scaf.add_argument("--judge", action=argparse.BooleanOptionalAction, default=None)
+    s_scaf.add_argument("--hold-after-lead", action=argparse.BooleanOptionalAction, default=None)
+    s_scaf.add_argument("--hold-before-final", action=argparse.BooleanOptionalAction, default=None)
+    s_scaf.add_argument("--min-revisions", type=int, default=None)
+    s_scaf.add_argument("--max-revisions", type=int, default=None)
+    s_scaf.add_argument("--assets-dir", default=None)
+    s_scaf.add_argument("--policy-only", action="store_true", help="Update policy without overwriting existing stages")
+    s_scaf.set_defaults(func=cmd_scaffold)
 
     s_plan = sub.add_parser("plan", help="Load stages/tasks from a JSON plan file")
     add_project_opt(s_plan)

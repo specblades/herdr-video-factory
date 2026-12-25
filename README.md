@@ -155,18 +155,24 @@ cd herdr-video-factory
 ```bash
 BOARD=~/.pi/agent/skills/herdr-video-factory/scripts/board.py
 
-python3 "$BOARD" init /path/to/project --preset code2video --title "My Film"
+# Инициализация с кодовым каркасом стадий и гейтов (всё, что указано в промпте — вшивается в board.json):
+python3 "$BOARD" init /path/to/project --preset code2video --title "My Film" --scaffold \
+  --research --data --candidates 3 --hold-after-lead --hold-before-final \
+  --min-revisions 2 --max-revisions 3 --assets-dir ~/assets
+
+python3 "$BOARD" scaffold --project /path/to/project --candidates 2 --no-research
 python3 "$BOARD" plan --project /path/to/project --from plan.json
 python3 "$BOARD" validate --project /path/to/project
 python3 "$BOARD" sync --project /path/to/project
 python3 "$BOARD" ready --project /path/to/project
 python3 "$BOARD" next --project /path/to/project
-python3 "$BOARD" gate --project /path/to/project --stage s1_wave
+python3 "$BOARD" gate --project /path/to/project --stage s2_wave
 python3 "$BOARD" resume --project /path/to/project --reason "Fixed r2"
 python3 "$BOARD" status --project /path/to/project
 python3 "$BOARD" limits --project /path/to/project --work-limit 10 --max-active 16
 ```
 
+Флаги `--research`, `--data`, `--candidates N`, `--judge`, `--hold-after-lead`, `--hold-before-final`, `--min-revisions N`, `--max-revisions N`, `--assets-dir` сохраняются в `policy` и **механически проверяются** `board.py gate`.
 Типы гейтов стадий: `all_accepted`, `min_success`, `any_success`, `files_exist`, `manual` (`--confirm`).  
 При провале гейта `board.py gate` пишет `.herdr-video-factory/blocked.json` + строку в `alarm.log` и возвращает exit `2`.
 

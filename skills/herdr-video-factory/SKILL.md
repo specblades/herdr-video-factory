@@ -25,6 +25,23 @@ Use this skill to orchestrate **massively parallel, isolated Pi workers** over H
 - **Delta revisions only**: Never ask for a rewrite from scratch. Every `r2+` brief follows `Observe → Cause → Target → KEEP UNTOUCHED` (max 1–3 concrete deltas).
 - **End turn after wave dispatch**: Dispatch an independent wave with `factory_dispatch`, update `board.py`, and **end your turn**. The extension's 7-second wake-loop (`herdr-video-factory-update`) wakes you when attempts settle.
 
+## Prompt Directives → Enforce in Code (`board.py`)
+
+When the user specifies workflow modifiers in their initial prompt, **never rely on memory alone** — translate them 1-to-1 into `board.py init --scaffold` (or `board.py scaffold`) flags so the stage DAG and gates enforce them mechanically:
+
+| User Prompt Directive | `board.py` Flag | Code-Enforced Effect |
+| --- | --- | --- |
+| `research: on` | `--research` | Inserts `s0_research` (`all_accepted`) before `s1_lead`. |
+| `research: off` (default) | *(omit)* | Skips `s0_research`; pass provided refs directly in briefs. |
+| `data` / simulation lane | `--data` | Inserts `s1b_data` (`all_accepted`) between lead and wave. |
+| `candidates: N` (`>= 2`) | `--candidates N` | Sets `s2_wave` gate to `min_success: N` and adds `s3_judge`. |
+| `judge: on` / blind review | `--judge` | Inserts `s3_judge` (`all_accepted`) after `s2_wave`. |
+| hold after lead / plan | `--hold-after-lead` | Inserts `s1_lead_hold` (`manual` gate). |
+| hold before final render / QA | `--hold-before-final` | Inserts `s4_final_hold` (`manual` gate). |
+| `min_revisions: N` | `--min-revisions N` | `board.py gate` blocks accepting work tasks with `< N` attempts. |
+| `max_revisions: N` | `--max-revisions N` | `board.py gate` writes `blocked.json` when a failed/revision task hits `N` attempts. |
+| `assets: <dir>` | `--assets-dir <dir>` | Stores allowed asset library path in `board.json` policy. |
+
 ## Stage Workflow (Summary)
 
 1. **Stage 0 — Preflight & Setup**: Run `preflight.mjs`, verify `/reload` if patched, lock the Model Map (default for all workers: `openrouter/deepseek/deepseek-v4.1-flash-1214`, `thinking: high`, unless overridden in the user's request; verify any custom IDs via `pi --list-models`), initialize the board (`board.py init <project> --preset code2video`), and pin `RUN_DIR` / `PARENT_JSONL`.
