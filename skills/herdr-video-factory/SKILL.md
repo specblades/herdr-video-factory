@@ -27,7 +27,7 @@ Use this skill to orchestrate **massively parallel, isolated Pi workers** over H
 
 ## Stage Workflow (Summary)
 
-1. **Stage 0 — Preflight & Setup**: Run `preflight.mjs`, verify `/reload` if patched, lock the Model Map (default for all workers: `openrouter/deepseek/deepseek-v4.1-flash-1214`, `thinking: low`, unless overridden in the user's request; verify any custom IDs via `pi --list-models`), initialize the board (`board.py init <project> --preset code2video`), and pin `RUN_DIR` / `PARENT_JSONL`.
+1. **Stage 0 — Preflight & Setup**: Run `preflight.mjs`, verify `/reload` if patched, lock the Model Map (default for all workers: `openrouter/deepseek/deepseek-v4.1-flash-1214`, `thinking: high`, unless overridden in the user's request; verify any custom IDs via `pi --list-models`), initialize the board (`board.py init <project> --preset code2video`), and pin `RUN_DIR` / `PARENT_JSONL`.
 2. **Stage 1 — Lead / Contract & Recon**: Lock the shot table (`SHOTS`), shared helpers, palette, resolution/FPS/duration, and disjoint `writePaths`. Run `scout` workers for codebase/asset recon if needed. Load the DAG into `board.py plan` and pass `board.py validate`.
 3. **Stage 2 — Parallel Production Waves**: Run `board.py next` to pick non-overlapping ready tasks (working limit 8–10; burst up to 16 on asset waves). Write concise 25–45 line briefs in `tasks/<id>.md`, call `factory_dispatch`, and end turn.
 4. **Stage 3 — Blind Review / QA**: On wake, call `factory_status`, inspect verified `evidence` (e.g., tiled contact sheets, `ffprobe` outputs). For competing candidates or high-stakes shots, dispatch fresh `scout` judge workers that read **only** the evidence images before voting. Record decisions via `factory_decide` + `board.py sync` / `accept` / `revise`.

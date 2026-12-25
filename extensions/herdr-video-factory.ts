@@ -496,7 +496,7 @@ export default function herdrVideoFactory(pi: ExtensionAPI) {
         "When all work and self-QA are complete, call factory_prepare alone with outcome, summary (<=800 chars), costUsd, and artifacts. Then finish with a short text response. Do not edit files, launch jobs, or call tools after preparation.",
       ].join("\n");
       const launch = await pi.exec("hc", [
-        ...args, "--", "pi", "--approve", "--model", params.model ?? DEFAULT_MODEL, "--thinking", params.thinking ?? "low",
+        ...args, "--", "pi", "--approve", "--model", params.model ?? DEFAULT_MODEL, "--thinking", params.thinking ?? "high",
         "--session-dir", session, "--exclude-tools", WORKER_EXCLUDED_TOOLS, "--name", `${params.task} r${params.revision}`,
         `--${WORKER_FLAG}`, job.id, prompt,
       ], { timeout: 15000 });

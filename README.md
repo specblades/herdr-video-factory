@@ -97,7 +97,7 @@ cd herdr-video-factory
 
 ## Модель по умолчанию и роли сабагентов
 
-**Дефолт для всех воркеров:** `openrouter/deepseek/deepseek-v4.1-flash-1214` (`thinking: low`).  
+**Дефолт для всех воркеров:** `openrouter/deepseek/deepseek-v4.1-flash-1214` (`thinking: high`).  
 Параметр `model` опционален и в `factory_dispatch`, и в `board.py`, и легко переопределяется прямо в формулировке задачи.
 
 ### Шпаргалка по ролям
@@ -116,7 +116,7 @@ cd herdr-video-factory
 ```text
 Используй скилл herdr-video-factory.
 Лимит волны: 8 (burst до 16 на ассетах).
-Дефолт модель: openrouter/deepseek/deepseek-v4.1-flash-1214 (thinking: low).
+Дефолт модель: openrouter/deepseek/deepseek-v4.1-flash-1214 (thinking: high).
 
 Переопределения (опционально):
 - lead: openrouter/anthropic/claude-fable-5.2 (thinking: medium)

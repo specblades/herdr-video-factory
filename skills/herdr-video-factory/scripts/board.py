@@ -252,7 +252,7 @@ def make_task_dict(raw: dict[str, Any]) -> dict[str, Any]:
         "role": raw.get("role", "author"),
         "kind": raw.get("kind", "work"),
         "model": raw.get("model") or DEFAULT_MODEL,
-        "thinking": raw.get("thinking", "low"),
+        "thinking": raw.get("thinking", "high"),
         "brief": raw.get("brief", ""),
         "writePaths": list(raw.get("writePaths", [])),
         "deps": list(raw.get("deps", [])),
@@ -931,7 +931,7 @@ def build_parser() -> argparse.ArgumentParser:
     s_task.add_argument("--role", default="author")
     s_task.add_argument("--kind", default="work", choices=["work", "scout"])
     s_task.add_argument("--model", default=DEFAULT_MODEL)
-    s_task.add_argument("--thinking", default="low")
+    s_task.add_argument("--thinking", default="high")
     s_task.add_argument("--brief", required=True)
     s_task.add_argument("--write-paths", default="")
     s_task.add_argument("--deps", default="")
