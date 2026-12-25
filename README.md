@@ -140,7 +140,7 @@ cd herdr-video-factory
 - **Ресерч (`s0_research`):** **вкл** — сначала читает референсы из папки проекта, затем добирает только пробелы.
 - **Симуляция / данные (`s1b_data`):** **вкл, 2 кандидата** (`min_success: 2`).
 - **Шоты / ассеты (`s2_wave`):** **3 кандидата** (`min_success: 3`) + слепой суд **`s3_judge`**.
-- **Итерации:** **минимум 2** (`min_revisions: 2`), **максимум 4** (`max_revisions: 4`, дальше `blocked.json`).
+- **Итерации:** **минимум 2** (`min_revisions: 2`), **максимум 3** (`max_revisions: 3`, дальше `blocked.json`).
 - **Модель и слоты:** `openrouter/deepseek/deepseek-v4.1-flash-1214` (`thinking: high`), волна `8–10` (потолок `16`).
 
 Каждая фраза ниже переопределяет дефолт и включает соответствующий флаг в `board.py init --scaffold` / `board.py scaffold` — правила исполняются **кодом**, а не только «на словах»:
@@ -156,7 +156,7 @@ cd herdr-video-factory
 | Пауза на твоё ок после плана | `hold after lead` | `--hold-after-lead` → `manual`-гейт `s1_lead_hold` |
 | Пауза перед финальным рендером | `hold before final` | `--hold-before-final` → `manual`-гейт `s4_final_hold` |
 | Минимум итераций *(дефолт: 2)* | `min_revisions: 2` | `--min-revisions 2` → блокирует приёмку `< 2` попыток |
-| Потолок итераций *(дефолт: 4)* | `max_revisions: 4` | `--max-revisions 4` → `blocked.json` на 4-й неудаче |
+| Потолок итераций *(дефолт: 3)* | `max_revisions: 3` | `--max-revisions 3` → `blocked.json` на 3-й неудаче |
 | Разрешённая папка с CC0-ассетами | `assets: ~/assets` | `--assets-dir ~/assets` → сохраняется в `policy` |
 | Лимит параллелизма / подкапы | `волна 8, burst 16, maxScout 4` | `board.py limits --work-limit 8 --max-scout 4` |
 | Свои модели / `thinking` | `lead: <model> (medium)` | переопределяет дефолт `deepseek-v4.1-flash-1214 (high)` |
@@ -167,13 +167,13 @@ cd herdr-video-factory
 ```text
 Используй herdr-video-factory (code2video, стек: moderngl + audio).
 research: off, data: on, data_candidates: 2, candidates: 3, judge: on.
-min_revisions: 2, max_revisions: 4.
+min_revisions: 2, max_revisions: 3.
 hold after lead, hold before final.
 ```
 - `research: off` — пропускает `s0_research`, сразу идёт к плану (подходит, когда рефы и факты уже собраны).
 - `data: on, data_candidates: 2` — включает стадию `s1b_data` под симуляцию/расчёт данных и требует 2 независимых варианта.
 - `candidates: 3, judge: on` — на каждый шот/ассет делает 3 независимых варианта (`s2_wave`) и запускает слепой суд (`s3_judge`) по `evidence/`.
-- `min_revisions: 2, max_revisions: 4` — запрещает принимать `work`-задачу с 1-й попытки (нужен минимум 1 круг правок) и ставит `blocked.json` после 4-й неудачи.
+- `min_revisions: 2, max_revisions: 3` — запрещает принимать `work`-задачу с 1-й попытки (нужен минимум 1 круг правок) и ставит `blocked.json` после 3-й неудачи.
 - `hold after lead, hold before final` — ставит ручные `manual`-паузы: сначала чтобы ты одобрил план/таблицу `SHOTS`, потом перед финальным рендером.
 
 **2. С нуля с поиском референсов**
@@ -196,7 +196,7 @@ candidates: 2, max_revisions: 3.
 ```
 - `research: on` + уточнение про `ref/` — `scout`-воркеры сначала читают твои файлы в `ref/` (не перетирая их) и ищут только недостающие факты/детали.
 - `candidates: 2` — 2 независимых варианта на шот/ассет вместо дефолтных 3 + слепой суд.
-- `max_revisions: 3` — жёстче ограничивает число попыток (3 вместо дефолтных 4), после чего стоп на `blocked.json`.
+- `max_revisions: 3` — явно фиксирует потолок попыток (совпадает с дефолтом `3`), после чего стоп на `blocked.json`.
 
 **4. Быстрый прогон / черновик**
 ```text

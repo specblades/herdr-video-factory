@@ -206,7 +206,7 @@ class BoardTests(unittest.TestCase):
             self.assertEqual(b["policy"]["candidates"], 3)
             self.assertEqual(b["policy"]["judge"], True)
             self.assertEqual(b["policy"]["minRevisions"], 2)
-            self.assertEqual(b["policy"]["maxRevisions"], 4)
+            self.assertEqual(b["policy"]["maxRevisions"], 3)
             data_stage = next(s for s in b["stages"] if s["id"] == "s1b_data")
             self.assertEqual(data_stage["gate"], {"type": "min_success", "min": 2})
             wave_stage = next(s for s in b["stages"] if s["id"] == "s2_wave")
@@ -225,14 +225,14 @@ class BoardTests(unittest.TestCase):
             board.main(["accept", "lead_1", "--project", str(proj)])
             self.assertEqual(board.main(["gate", "--project", str(proj), "--stage", "s1_lead"]), 0)
 
-            # Hitting default maxRevisions=4 on a failed task blocks gate
+            # Hitting default maxRevisions=3 on a failed task blocks gate
             board.main(["add-task", "--project", str(proj), "--id", "fix_1", "--stage", "s4_integrate_fix", "--role", "fix", "--kind", "work", "--brief", "tasks/w.md", "--write-paths", "src/fix.py"])
-            for idx in ("f1", "f2", "f3", "f4"):
+            for idx in ("f1", "f2", "f3"):
                 board.main(["mark-dispatched", "fix_1", "--attempt", idx, "--project", str(proj)])
             board.main(["fail", "fix_1", "--reason", "still broken", "--project", str(proj)])
             self.assertEqual(board.main(["gate", "--project", str(proj), "--stage", "s4_integrate_fix"]), 2)
             blocked = json.loads(board.blocked_path(proj).read_text(encoding="utf-8"))
-            self.assertIn("maxRevisions (4)", blocked["reason"])
+            self.assertIn("maxRevisions (3)", blocked["reason"])
 
 
 if __name__ == "__main__":

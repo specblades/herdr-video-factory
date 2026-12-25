@@ -12,7 +12,7 @@ Follow stages **0 → 5** sequentially. Use `board.py` as the deterministic plan
    - Exit `10` (`APPLIED`): **STOP immediately**, ask the user to run `/reload` (or restart Pi), and do **not** dispatch workers until reloaded.
    - `MANUAL`: stop and report to the user.
 2. **Lock Model Map**: Default model for all workers is `openrouter/deepseek/deepseek-v4.1-flash-1214` (`thinking: high`). If the user specifies overrides per role or task, verify exact `provider/modelId` strings via `pi --list-models`.
-3. **Initialize board** (locked defaults: `research: on` gap-fill, `data: on` with 2 candidates, `candidates: 3`, `judge: on`, `minRevisions: 2`, `maxRevisions: 4`):
+3. **Initialize board** (locked defaults: `research: on` gap-fill, `data: on` with 2 candidates, `candidates: 3`, `judge: on`, `minRevisions: 2`, `maxRevisions: 3`):
    ```bash
    BOARD=~/.pi/agent/skills/herdr-video-factory/scripts/board.py
    python3 "$BOARD" init <project> --preset code2video --title "<Title>" --scaffold

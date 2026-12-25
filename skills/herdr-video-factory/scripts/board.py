@@ -420,7 +420,7 @@ def default_policy() -> dict[str, Any]:
         "holdAfterLead": False,
         "holdBeforeFinal": False,
         "minRevisions": 2,
-        "maxRevisions": 4,
+        "maxRevisions": 3,
         "assetsDir": None,
     }
 
@@ -1040,7 +1040,7 @@ def build_parser() -> argparse.ArgumentParser:
     s_init.add_argument("--hold-after-lead", action=argparse.BooleanOptionalAction, default=None, help="Insert manual gate after s1_lead (default: off)")
     s_init.add_argument("--hold-before-final", action=argparse.BooleanOptionalAction, default=None, help="Insert manual gate before final QA (default: off)")
     s_init.add_argument("--min-revisions", type=int, default=None, help="Minimum attempts required on work tasks (default: 2)")
-    s_init.add_argument("--max-revisions", type=int, default=None, help="Block stage gate with blocked.json at this attempt count (default: 4)")
+    s_init.add_argument("--max-revisions", type=int, default=None, help="Block stage gate with blocked.json at this attempt count (default: 3)")
     s_init.add_argument("--assets-dir", default=None, help="Optional CC0/local assets directory allowed in briefs")
     s_init.set_defaults(func=cmd_init)
 
