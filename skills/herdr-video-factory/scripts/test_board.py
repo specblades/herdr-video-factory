@@ -208,9 +208,9 @@ class BoardTests(unittest.TestCase):
             self.assertEqual(b["policy"]["minRevisions"], 2)
             self.assertEqual(b["policy"]["maxRevisions"], 3)
             data_stage = next(s for s in b["stages"] if s["id"] == "s1b_data")
-            self.assertEqual(data_stage["gate"], {"type": "min_success", "min": 2})
+            self.assertEqual(data_stage["gate"], {"type": "min_success", "min": 2, "perGroup": True})
             wave_stage = next(s for s in b["stages"] if s["id"] == "s2_wave")
-            self.assertEqual(wave_stage["gate"], {"type": "min_success", "min": 3})
+            self.assertEqual(wave_stage["gate"], {"type": "min_success", "min": 3, "perGroup": True})
             self.assertEqual(next(s for s in b["stages"] if s["id"] == "s1_lead_hold")["gate"]["type"], "manual")
             self.assertEqual(next(s for s in b["stages"] if s["id"] == "s4_final_hold")["gate"]["type"], "manual")
 
@@ -233,6 +233,33 @@ class BoardTests(unittest.TestCase):
             self.assertEqual(board.main(["gate", "--project", str(proj), "--stage", "s4_integrate_fix"]), 2)
             blocked = json.loads(board.blocked_path(proj).read_text(encoding="utf-8"))
             self.assertIn("maxRevisions (3)", blocked["reason"])
+
+    def test_per_group_min_success_blocks_single_asset_tasks(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            proj = Path(d)
+            (proj / "tasks").mkdir(parents=True)
+            (proj / "tasks" / "w.md").write_text("# work\n", encoding="utf-8")
+            board.main(["init", str(proj), "--preset", "code2video", "--min-revisions", "1"])
+
+            # 4 distinct ungrouped assets accepted -> MUST FAIL per-group min_success=3
+            for name in ("sky", "env", "frog", "pond"):
+                board.main(["add-task", "--project", str(proj), "--id", name, "--stage", "s2_wave", "--role", "author", "--kind", "work", "--brief", "tasks/w.md", "--write-paths", f"src/{name}.py"])
+                board.main(["accept", name, "--project", str(proj)])
+            self.assertEqual(board.main(["gate", "--project", str(proj), "--stage", "s2_wave"]), 2)
+            blocked = json.loads(board.blocked_path(proj).read_text(encoding="utf-8"))
+            self.assertIn("per-group min_success=3", blocked["reason"])
+
+            # Fresh board with properly grouped 3 candidates per asset -> PASSES
+            proj2 = proj / "grouped"
+            (proj2 / "tasks").mkdir(parents=True)
+            (proj2 / "tasks" / "w.md").write_text("# work\n", encoding="utf-8")
+            board.main(["init", str(proj2), "--preset", "code2video", "--min-revisions", "1"])
+            for grp in ("sky", "env"):
+                for suf in ("a", "b", "c"):
+                    tid = f"{grp}_{suf}"
+                    board.main(["add-task", "--project", str(proj2), "--id", tid, "--stage", "s2_wave", "--group", grp, "--role", "author", "--kind", "work", "--brief", "tasks/w.md", "--write-paths", f"src/{tid}.py"])
+                    board.main(["accept", tid, "--project", str(proj2)])
+            self.assertEqual(board.main(["gate", "--project", str(proj2), "--stage", "s2_wave"]), 0)
 
 
 if __name__ == "__main__":

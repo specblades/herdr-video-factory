@@ -31,8 +31,8 @@ Unless the user's prompt explicitly specifies a different value in plain text, *
 
 Every `board.py init` run defaults to:
 - **Scaffold enabled by default** (`--scaffold` is on unless `--no-scaffold` is explicitly requested)
-- **3 candidates per shot** (`candidates: 3`, `s2_wave` gate `min_success: 3`, plus blind `s3_judge`)
-- **2 candidates for simulation/data** (`data: true`, `dataCandidates: 2`, `s1b_data` gate `min_success: 2`)
+- **3 candidates per shot/asset group** (`candidates: 3`, `s2_wave` gate `min_success: 3` with `perGroup: true`, plus blind `s3_judge`). Assign the same `group` (e.g. `sky`, `env`, `frog`) to each candidate (`sky_a`, `sky_b`, `sky_c`); ungrouped single tasks fail the gate.
+- **2 candidates per simulation/data group** (`data: true`, `dataCandidates: 2`, `s1b_data` gate `min_success: 2` with `perGroup: true`)
 - **Gap-filling reference research** (`research: true`, `s0_research`): read any references already provided in the project folder first, then research only what is missing
 - **Revision bounds**: `minRevisions: 2` (do not accept work tasks on `r1`), `maxRevisions: 3` (block with `blocked.json` at 3 attempts)
 - **Worker defaults**: `openrouter/deepseek/deepseek-v4.1-flash-1214`, `thinking: high`, working wave `8–10` (hard cap `16`)

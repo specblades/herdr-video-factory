@@ -434,10 +434,10 @@ def build_policy_stages(preset: str, policy: dict[str, Any]) -> list[dict[str, A
         stages.append(make_stage_dict({"id": "s1_lead_hold", "name": "Manual Gate After Lead", "gate": {"type": "manual"}}))
     if policy.get("data"):
         data_cands = int(policy.get("dataCandidates") or 1)
-        data_gate = {"type": "min_success", "min": data_cands} if data_cands >= 2 else {"type": "all_accepted"}
+        data_gate = {"type": "min_success", "min": data_cands, "perGroup": True} if data_cands >= 2 else {"type": "all_accepted"}
         stages.append(make_stage_dict({"id": "s1b_data", "name": "Simulation / Data", "gate": data_gate}))
     cands = int(policy.get("candidates") or 1)
-    wave_gate = {"type": "min_success", "min": cands} if cands >= 2 else {"type": "all_accepted"}
+    wave_gate = {"type": "min_success", "min": cands, "perGroup": True} if cands >= 2 else {"type": "all_accepted"}
     stages.append(make_stage_dict({"id": "s2_wave", "name": "Parallel Wave", "gate": wave_gate}))
     if policy.get("judge") or cands >= 2:
         stages.append(make_stage_dict({"id": "s3_judge", "name": "Blind Judge / Review", "gate": {"type": "all_accepted"}}))
@@ -497,6 +497,21 @@ def evaluate_stage_gate(
 
     if gtype == "min_success":
         target = int(gate.get("min", 1))
+        if gate.get("perGroup"):
+            if not scoped:
+                return False, f"Stage '{sid}' has no tasks (per-group min_success={target} required)."
+            groups: dict[str, list[dict[str, Any]]] = {}
+            for t in scoped:
+                gkey = t.get("group") or t["id"]
+                groups.setdefault(gkey, []).append(t)
+            short = []
+            for gkey, gtasks in sorted(groups.items()):
+                acc_count = sum(1 for t in gtasks if t.get("status") == "accepted")
+                if acc_count < target:
+                    short.append(f"{gkey}({acc_count}/{target})")
+            if short:
+                return False, f"Stage '{sid}' per-group min_success={target} not met: {', '.join(short)}."
+            return True, f"Stage '{sid}' met per-group min_success ({target}) across {len(groups)} group(s)."
         accepted = [t["id"] for t in scoped if t.get("status") == "accepted"]
         if len(accepted) < target:
             return False, f"Stage '{sid}' has {len(accepted)}/{target} accepted tasks."
