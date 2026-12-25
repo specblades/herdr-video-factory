@@ -27,7 +27,10 @@ Use this skill to orchestrate **massively parallel, isolated Pi workers** over H
 
 ## Default Policy (Locked in `board.py`)
 
-Unless the user explicitly overrides a value in the prompt, every `board.py init --scaffold` run defaults to:
+Unless the user's prompt explicitly specifies a different value in plain text, **never override default policy parameters** (do NOT pass `--no-research`, `--no-data`, `--data-candidates`, `--candidates`, `--no-judge`, `--min-revisions`, `--max-revisions`, `--no-scaffold`, or custom `model`/`thinking` to "simplify" or "save time").
+
+Every `board.py init` run defaults to:
+- **Scaffold enabled by default** (`--scaffold` is on unless `--no-scaffold` is explicitly requested)
 - **3 candidates per shot** (`candidates: 3`, `s2_wave` gate `min_success: 3`, plus blind `s3_judge`)
 - **2 candidates for simulation/data** (`data: true`, `dataCandidates: 2`, `s1b_data` gate `min_success: 2`)
 - **Gap-filling reference research** (`research: true`, `s0_research`): read any references already provided in the project folder first, then research only what is missing

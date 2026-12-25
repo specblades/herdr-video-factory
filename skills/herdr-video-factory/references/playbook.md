@@ -12,12 +12,12 @@ Follow stages **0 → 5** sequentially. Use `board.py` as the deterministic plan
    - Exit `10` (`APPLIED`): **STOP immediately**, ask the user to run `/reload` (or restart Pi), and do **not** dispatch workers until reloaded.
    - `MANUAL`: stop and report to the user.
 2. **Lock Model Map**: Default model for all workers is `openrouter/deepseek/deepseek-v4.1-flash-1214` (`thinking: high`). If the user specifies overrides per role or task, verify exact `provider/modelId` strings via `pi --list-models`.
-3. **Initialize board** (locked defaults: `research: on` gap-fill, `data: on` with 2 candidates, `candidates: 3`, `judge: on`, `minRevisions: 2`, `maxRevisions: 3`):
+3. **Initialize board** (locked defaults — `--scaffold` is on by default):
    ```bash
    BOARD=~/.pi/agent/skills/herdr-video-factory/scripts/board.py
-   python3 "$BOARD" init <project> --preset code2video --title "<Title>" --scaffold
+   python3 "$BOARD" init <project> --preset code2video --title "<Title>"
    ```
-   Pass `--no-research`, `--no-data`, `--data-candidates N`, `--candidates N`, `--min-revisions N`, `--max-revisions N`, `--hold-after-lead`, or `--hold-before-final` only when the user overrides defaults.
+   **Hard rule:** do **not** override any default parameter (`--no-research`, `--no-data`, `--data-candidates`, `--candidates`, `--no-judge`, `--min-revisions`, `--max-revisions`, `--hold-after-lead`, `--hold-before-final`, `--no-scaffold`) unless the user explicitly asks for a different value in plain text.
 4. **Pin context anchors**: Record `RUN_DIR=<project>` and `PARENT_JSONL=<orchestrator session path>` in your working note so they survive `/compact`.
 
 ## Stage 1 — Lead Contract & Recon

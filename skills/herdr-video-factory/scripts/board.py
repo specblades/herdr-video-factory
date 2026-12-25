@@ -1031,7 +1031,7 @@ def build_parser() -> argparse.ArgumentParser:
     s_init.add_argument("--repo", default=None)
     s_init.add_argument("--brief", default=None)
     s_init.add_argument("--force", action="store_true")
-    s_init.add_argument("--scaffold", action="store_true", help="Generate stage DAG and gates from policy flags")
+    s_init.add_argument("--scaffold", action=argparse.BooleanOptionalAction, default=True, help="Generate stage DAG and gates from policy flags (default: on)")
     s_init.add_argument("--research", action=argparse.BooleanOptionalAction, default=None, help="Include s0_research stage before lead (default: on)")
     s_init.add_argument("--data", action=argparse.BooleanOptionalAction, default=None, help="Include s1b_data simulation stage (default: on)")
     s_init.add_argument("--data-candidates", type=int, default=None, help="Number of simulation/data candidates (default: 2)")
