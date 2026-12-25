@@ -25,21 +25,31 @@ Use this skill to orchestrate **massively parallel, isolated Pi workers** over H
 - **Delta revisions only**: Never ask for a rewrite from scratch. Every `r2+` brief follows `Observe → Cause → Target → KEEP UNTOUCHED` (max 1–3 concrete deltas).
 - **End turn after wave dispatch**: Dispatch an independent wave with `factory_dispatch`, update `board.py`, and **end your turn**. The extension's 7-second wake-loop (`herdr-video-factory-update`) wakes you when attempts settle.
 
+## Default Policy (Locked in `board.py`)
+
+Unless the user explicitly overrides a value in the prompt, every `board.py init --scaffold` run defaults to:
+- **3 candidates per shot** (`candidates: 3`, `s2_wave` gate `min_success: 3`, plus blind `s3_judge`)
+- **2 candidates for simulation/data** (`data: true`, `dataCandidates: 2`, `s1b_data` gate `min_success: 2`)
+- **Gap-filling reference research** (`research: true`, `s0_research`): read any references already provided in the project folder first, then research only what is missing
+- **Revision bounds**: `minRevisions: 2` (do not accept work tasks on `r1`), `maxRevisions: 4` (block with `blocked.json` at 4 attempts)
+- **Worker defaults**: `openrouter/deepseek/deepseek-v4.1-flash-1214`, `thinking: high`, working wave `8–10` (hard cap `16`)
+
 ## Prompt Directives → Enforce in Code (`board.py`)
 
-When the user specifies workflow modifiers in their initial prompt, **never rely on memory alone** — translate them 1-to-1 into `board.py init --scaffold` (or `board.py scaffold`) flags so the stage DAG and gates enforce them mechanically:
+When the user overrides defaults in their initial prompt, translate them 1-to-1 into `board.py init --scaffold` (or `board.py scaffold`) flags so the stage DAG and gates enforce them mechanically:
 
 | User Prompt Directive | `board.py` Flag | Code-Enforced Effect |
 | --- | --- | --- |
-| `research: on` | `--research` | Inserts `s0_research` (`all_accepted`) before `s1_lead`. |
-| `research: off` (default) | *(omit)* | Skips `s0_research`; pass provided refs directly in briefs. |
-| `data` / simulation lane | `--data` | Inserts `s1b_data` (`all_accepted`) between lead and wave. |
-| `candidates: N` (`>= 2`) | `--candidates N` | Sets `s2_wave` gate to `min_success: N` and adds `s3_judge`. |
-| `judge: on` / blind review | `--judge` | Inserts `s3_judge` (`all_accepted`) after `s2_wave`. |
+| `research: on` *(default)* | `--research` | Includes `s0_research` (`all_accepted`) — reads project refs first, researches gaps only. |
+| `research: off` | `--no-research` | Skips `s0_research`; use provided refs directly. |
+| `data: on` / `data_candidates: N` *(default: 2)* | `--data` / `--data-candidates N` | Includes `s1b_data` (`min_success: N` when `N >= 2`). |
+| `data: off` | `--no-data` | Skips `s1b_data`. |
+| `candidates: N` *(default: 3)* | `--candidates N` | Sets `s2_wave` gate to `min_success: N` (and enables `s3_judge` when `N >= 2`). |
+| `judge: on/off` *(default: on)* | `--judge` / `--no-judge` | Controls `s3_judge` blind review stage. |
 | hold after lead / plan | `--hold-after-lead` | Inserts `s1_lead_hold` (`manual` gate). |
 | hold before final render / QA | `--hold-before-final` | Inserts `s4_final_hold` (`manual` gate). |
-| `min_revisions: N` | `--min-revisions N` | `board.py gate` blocks accepting work tasks with `< N` attempts. |
-| `max_revisions: N` | `--max-revisions N` | `board.py gate` writes `blocked.json` when a failed/revision task hits `N` attempts. |
+| `min_revisions: N` *(default: 2)* | `--min-revisions N` | `board.py gate` blocks accepting work tasks with `< N` attempts. |
+| `max_revisions: N` *(default: 4)* | `--max-revisions N` | `board.py gate` writes `blocked.json` when a failed/revision task hits `N` attempts. |
 | `assets: <dir>` | `--assets-dir <dir>` | Stores allowed asset library path in `board.json` policy. |
 
 ## Stage Workflow (Summary)

@@ -39,7 +39,7 @@ class BoardTests(unittest.TestCase):
         (self.project / "tasks").mkdir(parents=True, exist_ok=True)
         for name in ("a.md", "b.md", "c.md", "s.md"):
             (self.project / "tasks" / name).write_text("# Brief\n", encoding="utf-8")
-        rc = board.main(["init", str(self.project), "--preset", "code2video", "--title", "Demo"])
+        rc = board.main(["init", str(self.project), "--preset", "code2video", "--title", "Demo", "--min-revisions", "1"])
         self.assertEqual(rc, 0)
 
     def tearDown(self) -> None:
@@ -192,9 +192,7 @@ class BoardTests(unittest.TestCase):
             (proj / "tasks" / "w.md").write_text("# work\n", encoding="utf-8")
             rc = board.main([
                 "init", str(proj), "--preset", "code2video", "--scaffold",
-                "--research", "--data", "--candidates", "3",
                 "--hold-after-lead", "--hold-before-final",
-                "--min-revisions", "2", "--max-revisions", "3",
             ])
             self.assertEqual(rc, 0)
             b = board.load_board(proj)
@@ -203,12 +201,20 @@ class BoardTests(unittest.TestCase):
                 stage_ids,
                 ["s0_research", "s1_lead", "s1_lead_hold", "s1b_data", "s2_wave", "s3_judge", "s4_integrate_fix", "s4_final_hold", "s5_qa"],
             )
+            self.assertEqual(b["policy"]["research"], True)
+            self.assertEqual(b["policy"]["dataCandidates"], 2)
+            self.assertEqual(b["policy"]["candidates"], 3)
+            self.assertEqual(b["policy"]["judge"], True)
+            self.assertEqual(b["policy"]["minRevisions"], 2)
+            self.assertEqual(b["policy"]["maxRevisions"], 4)
+            data_stage = next(s for s in b["stages"] if s["id"] == "s1b_data")
+            self.assertEqual(data_stage["gate"], {"type": "min_success", "min": 2})
             wave_stage = next(s for s in b["stages"] if s["id"] == "s2_wave")
             self.assertEqual(wave_stage["gate"], {"type": "min_success", "min": 3})
             self.assertEqual(next(s for s in b["stages"] if s["id"] == "s1_lead_hold")["gate"]["type"], "manual")
             self.assertEqual(next(s for s in b["stages"] if s["id"] == "s4_final_hold")["gate"]["type"], "manual")
 
-            # Add one work task to s1_lead with only 1 attempt -> minRevisions=2 must block
+            # Add one work task to s1_lead with only 1 attempt -> default minRevisions=2 must block
             board.main(["add-task", "--project", str(proj), "--id", "lead_1", "--stage", "s1_lead", "--role", "lead", "--kind", "work", "--brief", "tasks/w.md", "--write-paths", "src/contract.py"])
             board.main(["mark-dispatched", "lead_1", "--attempt", "a1", "--project", str(proj)])
             board.main(["accept", "lead_1", "--project", str(proj)])
@@ -219,14 +225,14 @@ class BoardTests(unittest.TestCase):
             board.main(["accept", "lead_1", "--project", str(proj)])
             self.assertEqual(board.main(["gate", "--project", str(proj), "--stage", "s1_lead"]), 0)
 
-            # Hitting maxRevisions=3 on a failed task blocks gate even on manual/other checks
+            # Hitting default maxRevisions=4 on a failed task blocks gate
             board.main(["add-task", "--project", str(proj), "--id", "fix_1", "--stage", "s4_integrate_fix", "--role", "fix", "--kind", "work", "--brief", "tasks/w.md", "--write-paths", "src/fix.py"])
-            for idx in ("f1", "f2", "f3"):
+            for idx in ("f1", "f2", "f3", "f4"):
                 board.main(["mark-dispatched", "fix_1", "--attempt", idx, "--project", str(proj)])
             board.main(["fail", "fix_1", "--reason", "still broken", "--project", str(proj)])
             self.assertEqual(board.main(["gate", "--project", str(proj), "--stage", "s4_integrate_fix"]), 2)
             blocked = json.loads(board.blocked_path(proj).read_text(encoding="utf-8"))
-            self.assertIn("maxRevisions (3)", blocked["reason"])
+            self.assertIn("maxRevisions (4)", blocked["reason"])
 
 
 if __name__ == "__main__":

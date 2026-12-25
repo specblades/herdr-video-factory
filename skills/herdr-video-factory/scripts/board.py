@@ -412,14 +412,15 @@ def get_ready_tasks(board: dict[str, Any], stage_id: str | None = None) -> list[
 
 def default_policy() -> dict[str, Any]:
     return {
-        "research": False,
-        "data": False,
-        "candidates": 1,
-        "judge": False,
+        "research": True,
+        "data": True,
+        "dataCandidates": 2,
+        "candidates": 3,
+        "judge": True,
         "holdAfterLead": False,
         "holdBeforeFinal": False,
-        "minRevisions": 1,
-        "maxRevisions": None,
+        "minRevisions": 2,
+        "maxRevisions": 4,
         "assetsDir": None,
     }
 
@@ -432,7 +433,9 @@ def build_policy_stages(preset: str, policy: dict[str, Any]) -> list[dict[str, A
     if policy.get("holdAfterLead"):
         stages.append(make_stage_dict({"id": "s1_lead_hold", "name": "Manual Gate After Lead", "gate": {"type": "manual"}}))
     if policy.get("data"):
-        stages.append(make_stage_dict({"id": "s1b_data", "name": "Simulation / Data", "gate": {"type": "all_accepted"}}))
+        data_cands = int(policy.get("dataCandidates") or 1)
+        data_gate = {"type": "min_success", "min": data_cands} if data_cands >= 2 else {"type": "all_accepted"}
+        stages.append(make_stage_dict({"id": "s1b_data", "name": "Simulation / Data", "gate": data_gate}))
     cands = int(policy.get("candidates") or 1)
     wave_gate = {"type": "min_success", "min": cands} if cands >= 2 else {"type": "all_accepted"}
     stages.append(make_stage_dict({"id": "s2_wave", "name": "Parallel Wave", "gate": wave_gate}))
@@ -561,15 +564,28 @@ def cmd_init(args: argparse.Namespace) -> int:
     if bp.exists() and not args.force:
         raise SystemExit(f"Board already exists: {bp} (use --force to overwrite).")
     policy = default_policy()
-    policy["research"] = bool(args.research)
-    policy["data"] = bool(args.data)
-    policy["candidates"] = max(1, int(args.candidates or 1))
-    policy["judge"] = bool(args.judge or policy["candidates"] >= 2)
-    policy["holdAfterLead"] = bool(args.hold_after_lead)
-    policy["holdBeforeFinal"] = bool(args.hold_before_final)
-    policy["minRevisions"] = max(1, int(args.min_revisions or 1))
-    policy["maxRevisions"] = int(args.max_revisions) if args.max_revisions is not None else None
-    policy["assetsDir"] = args.assets_dir
+    if args.research is not None:
+        policy["research"] = bool(args.research)
+    if args.data is not None:
+        policy["data"] = bool(args.data)
+    if args.data_candidates is not None:
+        policy["dataCandidates"] = max(1, int(args.data_candidates))
+    if args.candidates is not None:
+        policy["candidates"] = max(1, int(args.candidates))
+    if args.judge is not None:
+        policy["judge"] = bool(args.judge)
+    elif policy["candidates"] >= 2:
+        policy["judge"] = True
+    if args.hold_after_lead is not None:
+        policy["holdAfterLead"] = bool(args.hold_after_lead)
+    if args.hold_before_final is not None:
+        policy["holdBeforeFinal"] = bool(args.hold_before_final)
+    if args.min_revisions is not None:
+        policy["minRevisions"] = max(1, int(args.min_revisions))
+    if args.max_revisions is not None:
+        policy["maxRevisions"] = int(args.max_revisions)
+    if args.assets_dir is not None:
+        policy["assetsDir"] = args.assets_dir
     stages = build_policy_stages(args.preset, policy) if args.scaffold else []
     board = {
         "id": f"run-{uuid.uuid4().hex[:12]}",
@@ -606,6 +622,8 @@ def cmd_scaffold(args: argparse.Namespace) -> int:
         policy["research"] = args.research
     if args.data is not None:
         policy["data"] = args.data
+    if args.data_candidates is not None:
+        policy["dataCandidates"] = max(1, int(args.data_candidates))
     if args.candidates is not None:
         policy["candidates"] = max(1, int(args.candidates))
         if policy["candidates"] >= 2:
@@ -1014,14 +1032,15 @@ def build_parser() -> argparse.ArgumentParser:
     s_init.add_argument("--brief", default=None)
     s_init.add_argument("--force", action="store_true")
     s_init.add_argument("--scaffold", action="store_true", help="Generate stage DAG and gates from policy flags")
-    s_init.add_argument("--research", action="store_true", help="Include s0_research stage before lead")
-    s_init.add_argument("--data", action="store_true", help="Include s1b_data simulation stage")
-    s_init.add_argument("--candidates", type=int, default=1, help="Number of shot/asset candidates (sets min_success and enables judge)")
-    s_init.add_argument("--judge", action="store_true", help="Include s3_judge blind review stage")
-    s_init.add_argument("--hold-after-lead", action="store_true", help="Insert manual gate after s1_lead")
-    s_init.add_argument("--hold-before-final", action="store_true", help="Insert manual gate before final QA")
-    s_init.add_argument("--min-revisions", type=int, default=1, help="Minimum attempts required on work tasks before stage gate passes")
-    s_init.add_argument("--max-revisions", type=int, default=None, help="Block stage gate with blocked.json if a failed/revision task hits this attempt count")
+    s_init.add_argument("--research", action=argparse.BooleanOptionalAction, default=None, help="Include s0_research stage before lead (default: on)")
+    s_init.add_argument("--data", action=argparse.BooleanOptionalAction, default=None, help="Include s1b_data simulation stage (default: on)")
+    s_init.add_argument("--data-candidates", type=int, default=None, help="Number of simulation/data candidates (default: 2)")
+    s_init.add_argument("--candidates", type=int, default=None, help="Number of shot/asset candidates (default: 3)")
+    s_init.add_argument("--judge", action=argparse.BooleanOptionalAction, default=None, help="Include s3_judge blind review stage (default: on)")
+    s_init.add_argument("--hold-after-lead", action=argparse.BooleanOptionalAction, default=None, help="Insert manual gate after s1_lead (default: off)")
+    s_init.add_argument("--hold-before-final", action=argparse.BooleanOptionalAction, default=None, help="Insert manual gate before final QA (default: off)")
+    s_init.add_argument("--min-revisions", type=int, default=None, help="Minimum attempts required on work tasks (default: 2)")
+    s_init.add_argument("--max-revisions", type=int, default=None, help="Block stage gate with blocked.json at this attempt count (default: 4)")
     s_init.add_argument("--assets-dir", default=None, help="Optional CC0/local assets directory allowed in briefs")
     s_init.set_defaults(func=cmd_init)
 
@@ -1029,6 +1048,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_project_opt(s_scaf)
     s_scaf.add_argument("--research", action=argparse.BooleanOptionalAction, default=None)
     s_scaf.add_argument("--data", action=argparse.BooleanOptionalAction, default=None)
+    s_scaf.add_argument("--data-candidates", type=int, default=None)
     s_scaf.add_argument("--candidates", type=int, default=None)
     s_scaf.add_argument("--judge", action=argparse.BooleanOptionalAction, default=None)
     s_scaf.add_argument("--hold-after-lead", action=argparse.BooleanOptionalAction, default=None)

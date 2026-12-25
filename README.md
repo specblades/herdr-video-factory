@@ -135,19 +135,28 @@ cd herdr-video-factory
 
 ## Шпаргалка по промптингу (как варьировать работу)
 
-Каждая фраза ниже напрямую включает соответствующий флаг в `board.py init --scaffold` / `board.py scaffold` — правила исполняются **кодом**, а не только «на словах»:
+### Поведение по умолчанию (залочено в `board.py init --scaffold`)
+Если ничего не переопределять в промпте, автоматически включается:
+- **Ресерч (`s0_research`):** **вкл** — сначала читает референсы из папки проекта, затем добирает только пробелы.
+- **Симуляция / данные (`s1b_data`):** **вкл, 2 кандидата** (`min_success: 2`).
+- **Шоты / ассеты (`s2_wave`):** **3 кандидата** (`min_success: 3`) + слепой суд **`s3_judge`**.
+- **Итерации:** **минимум 2** (`min_revisions: 2`), **максимум 4** (`max_revisions: 4`, дальше `blocked.json`).
+- **Модель и слоты:** `openrouter/deepseek/deepseek-v4.1-flash-1214` (`thinking: high`), волна `8–10` (потолок `16`).
+
+Каждая фраза ниже переопределяет дефолт и включает соответствующий флаг в `board.py init --scaffold` / `board.py scaffold` — правила исполняются **кодом**, а не только «на словах»:
 
 | Что нужно | Как написать в промпте | Какой флаг включится в коде |
 |---|---|---|
-| Ресерч до плана | `research: on` | `--research` → стадия `s0_research` |
-| Без ресерча (рефы уже есть) | `research: off` | *(по умолчанию, стадия пропускается)* |
-| Отдельная симуляция / расчёт данных | `data: on` | `--data` → стадия `s1b_data` |
-| Несколько кандидатов на шот/ассет | `candidates: 3` | `--candidates 3` → `min_success: 3` + `s3_judge` |
-| Слепой суд без дублей | `judge: on` | `--judge` → стадия `s3_judge` |
+| Ресерч до плана *(дефолт: вкл)* | `research: on` | `--research` → стадия `s0_research` (читает рефы проекта + добирает пробелы) |
+| Отключить ресерч | `research: off` | `--no-research` → стадия пропускается |
+| Симуляция / данные *(дефолт: вкл, 2)* | `data: on` / `data_candidates: 2` | `--data` / `--data-candidates 2` → `s1b_data` (`min_success: 2`) |
+| Отключить симуляцию | `data: off` | `--no-data` → стадия пропускается |
+| Кандидаты на шот/ассет *(дефолт: 3)* | `candidates: 3` | `--candidates 3` → `min_success: 3` + `s3_judge` |
+| Слепой суд *(дефолт: вкл)* | `judge: on` / `off` | `--judge` / `--no-judge` → стадия `s3_judge` |
 | Пауза на твоё ок после плана | `hold after lead` | `--hold-after-lead` → `manual`-гейт `s1_lead_hold` |
 | Пауза перед финальным рендером | `hold before final` | `--hold-before-final` → `manual`-гейт `s4_final_hold` |
-| Минимум итераций (не принимать с `r1`) | `min_revisions: 2` | `--min-revisions 2` → блокирует приёмку `< 2` попыток |
-| Потолок итераций (стоп без петли) | `max_revisions: 3` | `--max-revisions 3` → `blocked.json` на 3-й неудаче |
+| Минимум итераций *(дефолт: 2)* | `min_revisions: 2` | `--min-revisions 2` → блокирует приёмку `< 2` попыток |
+| Потолок итераций *(дефолт: 4)* | `max_revisions: 4` | `--max-revisions 4` → `blocked.json` на 4-й неудаче |
 | Разрешённая папка с CC0-ассетами | `assets: ~/assets` | `--assets-dir ~/assets` → сохраняется в `policy` |
 | Лимит параллелизма / подкапы | `волна 8, burst 16, maxScout 4` | `board.py limits --work-limit 8 --max-scout 4` |
 | Свои модели / `thinking` | `lead: <model> (medium)` | переопределяет дефолт `deepseek-v4.1-flash-1214 (high)` |
